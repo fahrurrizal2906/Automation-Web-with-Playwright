@@ -1,0 +1,18 @@
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Artefak hasil generate — jangan di-commit.
+# Repo ini dibaca rekruter: yang harus terlihat lebih dulu adalah Page Object,
+# step definition, dan konfigurasinya — bukan tumpukan report, video, dan
+# screenshot hasil run yang bisa dibangun ulang kapan saja.
+/allure-report/
+/allure-results/
+/videos/
+/screenshots/
+*.png
