@@ -1,12 +1,21 @@
 name: Test E2E
 
-# Dipicu tiap push dan PR, plus bisa dijalankan manual dari tab Actions.
 on:
   push:
     branches: [main, master]
   pull_request:
     branches: [main, master]
   workflow_dispatch:
+
+# Report yang terbit harus mencerminkan run TERAKHIR. Tanpa ini, dua run yang
+# berdekatan bisa saling mendahului saat menulis ke gh-pages dan yang terbit
+# justru hasil yang lebih lama.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
 
 jobs:
   test:
@@ -28,19 +37,31 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       # Suite ini dijalankan Cucumber, BUKAN test runner bawaan Playwright.
-      # Versi pertama workflow ini memanggil `npx playwright test` dan gagal
-      # dengan "No tests found": skenario di sini ditulis sebagai berkas
-      # .feature Gherkin yang dieksekusi Cucumber, sementara Playwright hanya
-      # dipakai sebagai driver browser di dalam step definition-nya.
+      # Skenarionya berkas .feature Gherkin; Playwright hanya dipakai sebagai
+      # driver browser di dalam step definition.
       - name: Jalankan test
         run: npm test
 
-      # Diunggah walau test gagal — justru saat merah laporannya paling
-      # dibutuhkan. Default `if: success()` membuangnya persis saat itu.
-      - name: Unggah hasil Allure
+      # Dijalankan walau test merah — laporan justru paling dibutuhkan saat itu.
+      - name: Susun laporan Allure
+        if: ${{ !cancelled() }}
+        run: npx allure generate allure-results --clean -o allure-report
+
+      - name: Unggah laporan sebagai artifact
         uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: allure-results
-          path: allure-results/
+          name: allure-report
+          path: allure-report/
           retention-days: 30
+
+      # Terbitkan ke GitHub Pages supaya laporannya punya URL publik yang bisa
+      # diklik siapa pun — artifact biasa menuntut login untuk mengunduhnya,
+      # jadi tidak berguna sebagai bukti kerja di portofolio.
+      - name: Terbitkan laporan ke GitHub Pages
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./allure-report
+          publish_branch: gh-pages
